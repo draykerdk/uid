@@ -24,10 +24,12 @@ component:
     - pap
   implementation:
     level: none
-    scope: UID specifies the 3-layer architectural model and safeguards; cryptographic execution tooling remains in research and development.
+    scope: UID specifies the 3-layer architectural model and safeguards; cryptographic execution tooling remains in research and development. A draft specification of one veto-chain entry (docs/veto-chain-entry.md) comes with reference code that regenerates and checks its worked entries (tools/veto-chain-entry); the proof of standing is a placeholder until a proof system is chosen.
     evidence:
       - type: document
         ref: README.md
+      - type: document
+        ref: docs/veto-chain-entry.md
   risks:
     - Misinterpreting representative proxy agents as legal or constitutional personhood.
     - Premature correlation of pairwise identities across distinct domains.
@@ -40,4 +42,4 @@ component:
   source_of_truth:
     repository: https://github.com/draykerdk/uid
     path: README.md
-  last_reviewed: "2026-10-21"
+  last_reviewed: "2026-12-06"
