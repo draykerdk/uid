@@ -12,6 +12,7 @@ const E = require('./entry');
 
 const KINDS = new Set(['roster', 'veto', 'triage', 'convocation', 'conclusion']);
 const OUTCOMES = new Set(['adjust', 'bounded-test', 'not-passed', 'escalate', 'hold']);
+const ADJUSTMENTS = new Set(['exception', 'narrower-scope', 'new-test', 'revision', 'none']);
 const SAFEGUARDS = ['verification', 'interpretation', 'detection', 'proportion', 'recourse'];
 const SCOPE = ['action', 'affected', 'cost_of_interrupting'];
 const HASH = /^sha256:[0-9a-f]{64}$/;
@@ -115,6 +116,8 @@ function validateEntry(entry, ctx) {
       if (!roster) add('standing-root');
       if (st.subject !== entry.subject || st.context !== entry.context || !HASH.test(st.nullifier || '')) add('standing-statement');
       if (!signers.includes(st.binds)) add('standing-binding');
+      // Any other key on a veto, a member's long-term key for one, would say who signed.
+      else if (signers.some((k) => k !== st.binds)) add('unbound-signer');
     }
   }
 
@@ -140,7 +143,7 @@ function validateEntry(entry, ctx) {
   if (entry.kind === 'conclusion') {
     const [convocation] = referred('convocation');
     if (!convocation || !referred('triage').length || !referred('veto').length) add('refs-kind');
-    if (!entry.order || !text(entry.order.text) || !entry.order.binds || entry.order.binds.decision !== entry.subject) add('order');
+    if (!entry.order || !ADJUSTMENTS.has(entry.order.adjustment) || !text(entry.order.text) || !entry.order.binds || entry.order.binds.decision !== entry.subject) add('order');
     if (!text(entry.reasons)) add('reasons');
     if (convocation) {
       // Signatures say that this text is what the council concluded. They are not votes:
@@ -156,6 +159,8 @@ function validateEntry(entry, ctx) {
         else if (fits) counted.add(st.nullifier);
       }
       if (counted.size < convocation.council.min_signers) add('signers');
+      const bound = new Set((entry.standing || []).map((s) => (s.statement || {}).binds));
+      if (signers.some((k) => !bound.has(k))) add('unbound-signer');
     }
   }
 

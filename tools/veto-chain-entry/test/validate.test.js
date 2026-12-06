@@ -185,3 +185,30 @@ test('validate: an unknown kind or version is refused without further checks', (
   assert.deepEqual(validateEntry({ ...ex.veto, kind: 'vote' }, ctx).problems, ['kind']);
   assert.deepEqual(validateEntry({ ...ex.veto, v: 1 }, ctx).problems, ['kind']);
 });
+
+test('validate: a veto is signed only by the one-time key its statement binds', () => {
+  const v = JSON.parse(JSON.stringify(ex.veto));
+  const longTerm = E.signingKey('test', 'a long-term key that would identify the member');
+  const both = E.signEntry(v, [ex.keys.vetoAuthor, longTerm]);
+  assert.deepEqual(validateEntry(both, ctx).problems, ['unbound-signer']);
+});
+
+test('validate: every signature on a conclusion belongs to a council statement', () => {
+  const c = JSON.parse(JSON.stringify(ex.conclusion));
+  const extra = E.signEntry(c, ex.keys.council.concat([E.signingKey('test', 'outsider')]));
+  assert.deepEqual(validateEntry(extra, ctx).problems, ['unbound-signer']);
+});
+
+test('validate: a triage outcome is one of the outcomes the specification lists', () => {
+  const t = JSON.parse(JSON.stringify(ex.triage));
+  t.outcome = 'approved';
+  assert.deepEqual(validateEntry(E.signEntry(t, [ex.keys.triage]), ctx).problems, ['outcome']);
+});
+
+test('validate: a panel order names one of the adjustments, or none', () => {
+  const c = JSON.parse(JSON.stringify(ex.conclusion));
+  c.order.adjustment = 'cancel-the-decision-quietly';
+  assert.deepEqual(validateEntry(E.signEntry(c, ex.keys.council), ctx).problems, ['order']);
+  c.order.adjustment = 'none';
+  assert.deepEqual(validateEntry(E.signEntry(c, ex.keys.council), ctx).problems, []);
+});
