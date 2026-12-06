@@ -1,0 +1,12 @@
+{
+  "name": "uid-veto-chain-entry",
+  "private": true,
+  "description": "Reference encoder and validator for the draft veto-chain entry (uid#5), and the generator of its worked entries.",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "examples": "node examples.js",
+    "check": "node check.js"
+  }
+}
