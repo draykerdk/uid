@@ -97,7 +97,7 @@ A node checks that every sealed field is addressed to a sealing key the context'
 
 The entry proves that its signer is a member with standing in the affected context without revealing which member. The construction is the one Semaphore made common; the proof system is left open (section 11, question 1).
 
-**Rosters.** Every member holds a secret in their UID wallet. Their identity commitment is a hash of it. The members with standing in a context at an epoch form a roster: the Merkle root of their identity commitments is published in a `roster` entry, signed by a roster key of the context. The roster publishes the root and the size, never the list.
+**Rosters.** Every member holds a secret, kept on their own devices. Their identity commitment is a hash of it. The members with standing in a context at an epoch form a roster: the Merkle root of their identity commitments is published in a `roster` entry, signed by a roster key of the context. The roster publishes the root and the size, never the list.
 
 **The statement.** A veto carries one public statement:
 
