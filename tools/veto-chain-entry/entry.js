@@ -122,7 +122,7 @@ function sealKey(shared, epk, recipient) {
 // checked against what was sealed.
 function seal(value, recipientId, { seed, label }) {
   const eph = keyPair('x25519', derive(seed, label, 'seal-ephemeral'));
-  const salt = derive(seed, label, 'seal-salt').subarray(0, 16).toString('hex');
+  const salt = derive(seed, label, 'seal-salt').subarray(0, 32).toString('hex');
   const nonce = derive(seed, label, 'seal-nonce').subarray(0, 12);
   const shared = crypto.diffieHellman({ privateKey: eph.privateKey, publicKey: publicKey(recipientId) });
   const cipher = crypto.createCipheriv('aes-256-gcm', sealKey(shared, eph.id, recipientId), nonce);

@@ -47,6 +47,8 @@ Every entry is a JSON object with these fields. A field marked "kind" appears on
 
 **Signature.** Each signature is Ed25519 over the bytes of `veto-chain/v0/entry`, a newline and the id. The prefix keeps a signature made for the chain from being valid anywhere else. Keys are written `ed25519:` followed by the hex public key. Signing the id rather than the full bytes lets a node attest or relay an entry by its id. Attestations of the nodes that checked an entry travel beside it, never inside it: they would change its id.
 
+**Signatures and a quantum computer.** Ed25519 falls to Shor's algorithm. A forger with a large enough quantum computer could sign new entries under any key already published, and the keys worth forging are the long-lived ones: roster, triage and composer keys. A one-time key of a veto has signed once, and a second veto under its standing statement shows as equivocation (section 8). Entries already in the chain cannot be changed: their ids are SHA-256 hashes held by every node, and a 256-bit hash keeps its margin. Version 1 adds a post-quantum signature beside Ed25519, ML-DSA-65 (FIPS 204) or the hash-based SLH-DSA (FIPS 205), and a node requires both, so that an entry stays unforgeable while either scheme holds.
+
 **What is signed, public and sealed.**
 
 | part | signed | public | can be sealed |
@@ -89,9 +91,11 @@ Each field is either public, `{"value": ...}`, or sealed. A veto with no facts, 
 { "sealed": true, "for": <triage sealing key>, "epk": <ephemeral key>, "nonce": ..., "ciphertext": ..., "commitment": <sha256 of a domain prefix, the salt and the value> }
 ```
 
-The commitment lets triage record exactly what it read (the `read` field of the triage entry) and lets the author show a council exactly what they sealed, without anyone else learning it. The 16-byte salt keeps a short value, a yes or a date, from being guessed by hashing candidates. The signature covers the ciphertext and the commitment, so the sealed content cannot be swapped after signing.
+The commitment lets triage record exactly what it read (the `read` field of the triage entry) and lets the author show a council exactly what they sealed, without anyone else learning it. The 32-byte salt keeps a short value, a yes or a date, from being guessed by hashing candidates, with a margin of 128 bits even against a quantum search. The signature covers the ciphertext and the commitment, so the sealed content cannot be swapped after signing.
 
 A node checks that every sealed field is addressed to a sealing key the context's triage holds. A triage entry must list the commitment of every sealed field of the veto it answers: triage cannot pass over sealed grounds without that being visible.
+
+**Sealing and a quantum computer.** The chain is append-only and replicated on every node, so every sealed field is copied by everyone and kept for good. X25519 falls to Shor's algorithm: whoever keeps a copy today opens it once a large enough quantum computer exists, and the grounds people seal are the ones that touch their body, home or private context. Version 0 must therefore never carry real sealed grounds. Version 1 seals with a hybrid key encapsulation: the X25519 exchange above together with ML-KEM-768 (FIPS 203) to a second triage key, both shared secrets entering HKDF, and the info binding both ciphertexts and both recipient keys. The field then stays sealed while either scheme holds, and it publishes the ML-KEM ciphertext (1,088 bytes) beside `epk`. AES-256-GCM and the salted SHA-256 commitment already keep a margin of about 128 bits against a quantum search. The reference code seals with X25519 alone, because Node 20 and 22, which it supports, do not offer ML-KEM.
 
 ## 5. Standing without identity
 
@@ -182,11 +186,11 @@ The chain, in the order the entries were appended. Every id is the hash of its e
 | # | kind | entry id | note |
 |---|---|---|---|
 | 1 | roster | `sha256:34db7c55c8f0969abab316e2d465df43c834d11caa0e71c4283a2cfa974965cf` | members with standing in the context, epoch 7 |
-| 2 | veto | `sha256:bf5c9f29a32d25a998120703b7617dead05b6218b3e33fb48a4258a49971e85e` | worked entry 1 |
+| 2 | veto | `sha256:6dbe2b926c703acdf7a54d46b3709b1ce23d7e9e942a251a91b9b3a89c15cbe7` | worked entry 1 |
 | 3 | veto | `sha256:925e48f704e0e14fe364602fbfa37dcada6c76bfc0c659fec43176afc3511971` | another member, another decision: concurrent, not in conflict |
-| 4 | triage | `sha256:a8627b2708452303f975817dbda23aaf5f9277699f2e60fe8fbf5111f5a7d3da` | worked entry 2 |
-| 5 | convocation | `sha256:a8a61259533eaec609a9db7c198a2e26eb1f4d60e94c6e848cc4584cc50d09af` | the council triage asked for |
-| 6 | conclusion | `sha256:327393d51097b1b6c5a6ae75f9698ea96b9c70d408849a0e96dfb161ec322f48` | worked entry 3, the panel order |
+| 4 | triage | `sha256:bb07f7d73e1886e3ea8ab02e7ba5f74b3d426245d4cf2ea6e45eaa47fadf08dd` | worked entry 2 |
+| 5 | convocation | `sha256:911253d90d46a6760b687e24894b6dd0b24954e360019b952118faf5bfe42123` | the council triage asked for |
+| 6 | conclusion | `sha256:4e57b1ed2b42064e27fe73b6c9a8bf96f9c8af95d852238598e53a91b3a86ed5` | worked entry 3, the panel order |
 
 ### 9.1 The veto
 
@@ -229,8 +233,8 @@ A member who can only come on Saturdays vetoes the closure. The scope and two fa
         "for": "x25519:9920cc363ed0f2117f3c3484af26aff205e0396b9bcd54e05c93d28c36aebb57",
         "epk": "x25519:4ba27d49026e13edb01adf320496928725261058336c1b21ae55aedfe6a73808",
         "nonce": "f752f1129c3cc2bd01a1b9f3",
-        "ciphertext": "EfTZSQZqXt7o8TJ3YZvokwj2lEcCg1/8ezXe20a6/iTQ0kb4HHAUXx8nOlXIkSwUsBIT3KLTKtTx3lwNMJBAaVmj+NXM+VVEK3nRtb7fxbetQ6pHsZ7DzGX7l7vHTUlVdy8j6Jm+cY+wpvxdzWix0fHp3fpJ36lE65oQUAogyxxAr41twfvFewIrsACewtL+ECz8MMjrROA78GD+JoWV5Xakz3kiOKp4tnKxROOZRy0G",
-        "commitment": "sha256:b9ba7df5573bba9331c45eaf3a1565f0f5c24c33b3c8007cd84cc40fe9820bbd"
+        "ciphertext": "EfTZSQZqXt7o8TJ3YZvokwj2lEcCg1/8ezXe20a6/iTQ0kb4HHAUXx81dUWJwHFWswIdnrjBeZW9zwJLSYFJME6g6dWO7wkSIz+c7ujTzKahAvFQs57U0XCtwPzgGQFAaSt3qdKscZqo4vBBzWOm2vWq3/kEwrVGqoETFRMxjgNMr4A+iuvOfxhn/QTKhMz0HH/rf+/3ROI7rT7sZs7S82+I1BAGa12UH/aq2cH4dy15etBNx7PF4YccrVyn34x9DKILV+virDrkhCWQ3Y061y4=",
+        "commitment": "sha256:fdd2725afaf1417156e6523f4c39bb481024230b7b7c008a8a169ba415740d94"
       }
     ]
   },
@@ -254,7 +258,7 @@ A member who can only come on Saturdays vetoes the closure. The scope and two fa
   "signatures": [
     {
       "key": "ed25519:80335552c1b9351d9a19c6a6cf389485e626bc1be1b4508f32d7d8760decad2b",
-      "sig": "629ed8e8dcf09b08fa403c2a8a5eb31a7b7605747a82aa8390be216304aeaf460ed1063b2fd8b693b62345d78948d1bf37a4b992de473005c98a11b096bd3908"
+      "sig": "9f09df702da01bdbb90b853e454b2be809d91b649e834efcdec44cc8e7ac1d36a9e7a2ec615064ef792011d616374869f5df89128c709eca6bc2155eb0e3e20b"
     }
   ]
 }
@@ -272,11 +276,11 @@ Triage verifies the public facts against the records, reads the sealed fact, and
   "context": "ctx:workshop-commons",
   "subject": "sha256:6a5d97a7cea5f85172eb117e6c565a94c464c4d1679158cbbb535892a4dd9343",
   "refs": [
-    "sha256:bf5c9f29a32d25a998120703b7617dead05b6218b3e33fb48a4258a49971e85e"
+    "sha256:6dbe2b926c703acdf7a54d46b3709b1ce23d7e9e942a251a91b9b3a89c15cbe7"
   ],
   "prev": [
-    "sha256:925e48f704e0e14fe364602fbfa37dcada6c76bfc0c659fec43176afc3511971",
-    "sha256:bf5c9f29a32d25a998120703b7617dead05b6218b3e33fb48a4258a49971e85e"
+    "sha256:6dbe2b926c703acdf7a54d46b3709b1ce23d7e9e942a251a91b9b3a89c15cbe7",
+    "sha256:925e48f704e0e14fe364602fbfa37dcada6c76bfc0c659fec43176afc3511971"
   ],
   "outcome": "escalate",
   "reasons": {
@@ -287,7 +291,7 @@ Triage verifies the public facts against the records, reads the sealed fact, and
     "recourse": "An adjustment trades the access of one group against the commitments of another. Triage does not settle trade-offs between groups, so a member council is convened."
   },
   "read": [
-    "sha256:b9ba7df5573bba9331c45eaf3a1565f0f5c24c33b3c8007cd84cc40fe9820bbd"
+    "sha256:fdd2725afaf1417156e6523f4c39bb481024230b7b7c008a8a169ba415740d94"
   ],
   "effect": {
     "state": "held",
@@ -297,7 +301,7 @@ Triage verifies the public facts against the records, reads the sealed fact, and
   "signatures": [
     {
       "key": "ed25519:bc83bdda774e37cf6c8e3da617e30dad778ade052858787174e34cd5851052b4",
-      "sig": "5b14ca64c5c63fdf0b38ec210ef91e9f2b64ee27f97a679b6ecc421d08c4848de29ab390fbdb1c29db0915cb85b68c1cb76b771d775b9aeb047ca7bdd1280009"
+      "sig": "893b2bc210b5feac2f57792f7ac26e03b4d2bb81381e858bde4f593eccd11d4cedc87304d7764c3a9bb0994b15705116b5d313674df9b1ab4da885367e554205"
     }
   ]
 }
@@ -313,10 +317,10 @@ The council it convenes. Dknowledge composes it from recorded criteria, and its 
   "context": "ctx:workshop-commons",
   "subject": "sha256:6a5d97a7cea5f85172eb117e6c565a94c464c4d1679158cbbb535892a4dd9343",
   "refs": [
-    "sha256:a8627b2708452303f975817dbda23aaf5f9277699f2e60fe8fbf5111f5a7d3da"
+    "sha256:bb07f7d73e1886e3ea8ab02e7ba5f74b3d426245d4cf2ea6e45eaa47fadf08dd"
   ],
   "prev": [
-    "sha256:a8627b2708452303f975817dbda23aaf5f9277699f2e60fe8fbf5111f5a7d3da"
+    "sha256:bb07f7d73e1886e3ea8ab02e7ba5f74b3d426245d4cf2ea6e45eaa47fadf08dd"
   ],
   "council": {
     "root": "sha256:fde10fb8825b084259b95072184364f84c1c7cc3785e1a60643c5925bc6022e3",
@@ -328,7 +332,7 @@ The council it convenes. Dknowledge composes it from recorded criteria, and its 
   "signatures": [
     {
       "key": "ed25519:d606a694a6a26221f85701b89e15c3b7ef5aaf23240edc1d8b0b8d5eb552205d",
-      "sig": "928421c71451d4d0e2e346ef30f86b742853325dc6ca8fc78fc420bee3caec53129737651bccc7a8ce546951878b0cf68ec7da86e05b8bab2a9971621e3d1a0b"
+      "sig": "7fef07f279d162e51fab4fcc788dd831b8bc78d3307deb8c15d4efb45d3da1a5517c71993760f1a97859148625fbfcb03f244c0945976d22ae105d22b5a5860b"
     }
   ]
 }
@@ -346,12 +350,12 @@ The council examines the grounds with Dk and orders a narrower scope: the worksh
   "context": "ctx:workshop-commons",
   "subject": "sha256:6a5d97a7cea5f85172eb117e6c565a94c464c4d1679158cbbb535892a4dd9343",
   "refs": [
-    "sha256:a8627b2708452303f975817dbda23aaf5f9277699f2e60fe8fbf5111f5a7d3da",
-    "sha256:a8a61259533eaec609a9db7c198a2e26eb1f4d60e94c6e848cc4584cc50d09af",
-    "sha256:bf5c9f29a32d25a998120703b7617dead05b6218b3e33fb48a4258a49971e85e"
+    "sha256:6dbe2b926c703acdf7a54d46b3709b1ce23d7e9e942a251a91b9b3a89c15cbe7",
+    "sha256:911253d90d46a6760b687e24894b6dd0b24954e360019b952118faf5bfe42123",
+    "sha256:bb07f7d73e1886e3ea8ab02e7ba5f74b3d426245d4cf2ea6e45eaa47fadf08dd"
   ],
   "prev": [
-    "sha256:a8a61259533eaec609a9db7c198a2e26eb1f4d60e94c6e848cc4584cc50d09af"
+    "sha256:911253d90d46a6760b687e24894b6dd0b24954e360019b952118faf5bfe42123"
   ],
   "order": {
     "adjustment": "narrower-scope",
@@ -367,8 +371,8 @@ The council examines the grounds with Dk and orders a narrower scope: the worksh
     {
       "statement": {
         "root": "sha256:fde10fb8825b084259b95072184364f84c1c7cc3785e1a60643c5925bc6022e3",
-        "subject": "sha256:a8a61259533eaec609a9db7c198a2e26eb1f4d60e94c6e848cc4584cc50d09af",
-        "nullifier": "sha256:e8cf0025b77cd0f2ddb874ebbb1304390beeac2dab11a520d17a7d62588e4a75",
+        "subject": "sha256:911253d90d46a6760b687e24894b6dd0b24954e360019b952118faf5bfe42123",
+        "nullifier": "sha256:65ae5118b4f02b3b8b7ae8ef46de9d7a4f1eb4165409444524617a870ccb5e38",
         "binds": "ed25519:3bcd1dce9e29f2d540db9fbdfd0bc8c91a1c3fa79cbbede4f77e45ec4b89439c"
       },
       "proof": {
@@ -379,8 +383,8 @@ The council examines the grounds with Dk and orders a narrower scope: the worksh
     {
       "statement": {
         "root": "sha256:fde10fb8825b084259b95072184364f84c1c7cc3785e1a60643c5925bc6022e3",
-        "subject": "sha256:a8a61259533eaec609a9db7c198a2e26eb1f4d60e94c6e848cc4584cc50d09af",
-        "nullifier": "sha256:c2d7406c228cefdeff3e6c37b4802e8f6419ad239ca2a0e4fb49740b2da5f378",
+        "subject": "sha256:911253d90d46a6760b687e24894b6dd0b24954e360019b952118faf5bfe42123",
+        "nullifier": "sha256:2e46f194954fd6bea44b75fd104fbbb545ad1faac74f4d3c02215f347efb075e",
         "binds": "ed25519:fae479c36b69b656797dc1bdc3b370361ff6fc11c693a61eead40b6f5c893d36"
       },
       "proof": {
@@ -391,8 +395,8 @@ The council examines the grounds with Dk and orders a narrower scope: the worksh
     {
       "statement": {
         "root": "sha256:fde10fb8825b084259b95072184364f84c1c7cc3785e1a60643c5925bc6022e3",
-        "subject": "sha256:a8a61259533eaec609a9db7c198a2e26eb1f4d60e94c6e848cc4584cc50d09af",
-        "nullifier": "sha256:d01e11468322780f88679391f3c572ef01663100d56cbc412f342945cc3db419",
+        "subject": "sha256:911253d90d46a6760b687e24894b6dd0b24954e360019b952118faf5bfe42123",
+        "nullifier": "sha256:98aab59edec816302e5b79009993b197a3e7569b2ce63c78d799d1b4edaf918e",
         "binds": "ed25519:610e2ebf70b70add73f3d9889686c695acacbbba3d30333817a149ca84f9c700"
       },
       "proof": {
@@ -405,15 +409,15 @@ The council examines the grounds with Dk and orders a narrower scope: the worksh
   "signatures": [
     {
       "key": "ed25519:3bcd1dce9e29f2d540db9fbdfd0bc8c91a1c3fa79cbbede4f77e45ec4b89439c",
-      "sig": "1e455b0691bbef47a0ada7b9af0d04fd11eef6923ff666f1bbee9649bb10c13330a52d9e6f1064cc6b4b62804374ddc4fd588c2b5ae5a65f8089dd7a9c36720f"
+      "sig": "056d80e80cb37fa84b1308e51052b7c556508c0081b7d0508d55d936bd42c61a6d7da489d3f6ca9069bcbb6b65711c6ebb543fa06f57de6657ec13fe71f27c0f"
     },
     {
       "key": "ed25519:610e2ebf70b70add73f3d9889686c695acacbbba3d30333817a149ca84f9c700",
-      "sig": "6b0dbf5a77ec5200c2eda7561a248fe31b7dd2a13fab5489e3c8ad3d6a2ca462f73b65496f44f051710ab57e9a37795faa75b30feca1adf93bdcdc5cc0c99d0a"
+      "sig": "25d31e04f0495db58e9a534bc15b1a66b780433361990e2db9f895844332c69f43ee4704dd6ce4626c3173864b652c77b4c99ff1dd2a6bad393b758430e45407"
     },
     {
       "key": "ed25519:fae479c36b69b656797dc1bdc3b370361ff6fc11c693a61eead40b6f5c893d36",
-      "sig": "12931c507a5d868cc5e376bf133766b8330848fd5db2e36f3f5193f9be2ae07d0d77390319efeb272ef81509eae17941428674fb5c9f82bbcdd45a42ddd14602"
+      "sig": "fc3d2161f79def8bd1dafc47825f1ef77caa6a05cd09c69b52bde8bd458a62831e8e60a27c2d45e1c3fae27317c6a02e9977b90b27ad7bbdcf394334be950801"
     }
   ]
 }
@@ -457,7 +461,7 @@ Every value that a real implementation draws at random (keys, salts, nonces, mem
 
 ## 11. Open questions
 
-1. **The proof system.** Candidates are a Semaphore-style circuit (with a setup the members can trust, or a scheme without trusted setup), or BBS signatures with pseudonyms scoped to the decision. It must verify fast enough for a node on every hop, and its proof must fit in an entry a phone can sign offline. Its lifetime has to be weighed against quantum attacks on what it protects.
+1. **The proof system.** Candidates are a Semaphore-style circuit (with a setup the members can trust, or a scheme without trusted setup), or BBS signatures with pseudonyms scoped to the decision. It must verify fast enough for a node on every hop, and its proof must fit in an entry a phone can sign offline. Its lifetime has to be weighed against quantum attacks on what it protects. Anonymity has to hold for good, so the proof should hide the member against any computation, as perfectly zero-knowledge proofs do; soundness only has to hold until the scheme is replaced.
 2. **Rosters.** Who holds the roster keys of a context, how a roster changes, and which epoch a veto may use: the one in force when the decision was published, the latest the signer knew, or any. A member who joins after the decision and is affected by it should not be shut out.
 3. **Trust anchors.** How a node learns, and keeps up to date, the roster, triage and composer keys of each context. In the reference code they are given.
 4. **Triage keys.** One sealing key per context means whoever holds it reads every sealed ground in that context. A threshold scheme, in which several triage members must cooperate to unseal, would remove that single point. Rotation and the reading of old sealed grounds after it are open.
@@ -467,12 +471,13 @@ Every value that a real implementation draws at random (keys, salts, nonces, mem
 8. **Dissent and sealed reasons.** A council member who disagrees may want their dissent recorded beside the conclusion. Some triage reasons may touch the sealed grounds and need sealing too.
 9. **Time.** `signed_at` is a claim. Deadlines, such as how long an execution layer holds a decision under a veto that is not yet accepted, need a clock the chain can check.
 10. **Encoding.** Canonical JSON is easy to read and to reproduce. Deterministic CBOR (RFC 8949) is more compact and better defined for binary fields. The choice can wait until the proof system fixes the size of the largest field.
+11. **Post-quantum version 1.** An ML-DSA-65 signature takes 3,309 bytes and its public key 1,952; an SLH-DSA-128s signature takes 7,856 bytes with a 32-byte key; an ML-KEM-768 ciphertext takes 1,088 bytes. A phone signs and sends that easily, but every node checks it on every hop. Which schemes, and from when version 1 is required, are open, together with a post-quantum form of the threshold triage key of question 4.
 
 ## 12. Reference code
 
 [`tools/veto-chain-entry`](https://github.com/draykerdk/uid/tree/master/tools/veto-chain-entry), Node 20 or later, no dependencies:
 
-- `entry.js`: encoding, ids, signatures, identity commitments, nullifiers, the roster's Merkle root, sealing and unsealing. The nullifier and identity commitments are plain SHA-256 here; a proof circuit will compute them with a hash it can prove.
+- `entry.js`: encoding, ids, signatures, identity commitments, nullifiers, the roster's Merkle root, sealing and unsealing. Sealing uses X25519 alone (section 4). The nullifier and identity commitments are plain SHA-256 here; a proof circuit will compute them with a hash it can prove.
 - `validate.js`: the checks of section 7 and the conflicts of section 8.
 - `examples.js`: the worked chain of section 9.
 - `check.js`: checks that the blocks in this document are the ones `examples.js` generates and that each of them validates.
