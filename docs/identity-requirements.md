@@ -2,21 +2,21 @@
 
 What a unique identity in Drayker must guarantee, and what it must never do. This answers [open function #1](https://github.com/draykerdk/uid/issues/1). It states requirements, not a design: each one is a property a design will have to meet and show, and a place to argue with UID from outside. Nothing here runs. UID is part of the infrastructure still being built, and today people take part through the [DAF](https://github.com/draykerdk/daf).
 
-**How to read it.** Each requirement has a code, a statement, the reason for it and its standing:
+**How to read it.** Each requirement has a code, a statement, the reason for it, its standing, and its **maturity stage** (`v0.1` test network, `v1.0` full operation, or `post-1.0` upgrade):
 
 - **Stated**: the published architecture already says it. The source is linked. Arguing with it means arguing with the architecture.
 - **Proposed**: this document proposes it, to make a stated principle checkable or to close a gap. It is open to argument like any proposal.
 
-"Must" and "must never" are used in their plain sense. Drayker has earlier drafts on identity, mostly in Portuguese, that are not published yet. When they are, this document will need to be reconciled with them.
+Staged targets keep security requirements actionable rather than paralyzing: prototypes and early test networks (`v0.1`) validate protocols before long-lived personal data is carried, while `v1.0` enforces the full constitutional and post-quantum protections required before exiting the founding phase ([GOVERNANCE §6](https://github.com/draykerdk/.github/blob/master/GOVERNANCE.md#6-transition-criteria-exit-from-the-founding-phase)).
 
 ## 1. Words
 
-The [UID README](https://github.com/draykerdk/uid#three-distinct-responsibilities) separates the person, the agent authorised to act for them and the record of their contributions. The requirements depend on keeping these apart:
+The [UID README](https://github.com/draykerdk/uid#three-distinct-responsibilities) separates the person, the agent authorised to act for them and the record of their contributions, while also defining UID as **the primary application (superapp) and living record** of the member's life inside Drayker, under their control, in which DkApps run and through which the member's personal Dk serves them. The requirements depend on keeping these roles distinct without stripping UID of its application scope:
 
 | word | what it is | what it is not |
 |---|---|---|
 | **person** | a living human being | — |
-| **UID** | that person's identity in Drayker: the fact, established once and kept, that this person is a member | a key, a device, a document, an account or a score |
+| **UID** | that person's identity and primary application shell in Drayker: the fact, established once and kept, that this person is a member, together with the member-controlled living record through which DkApps and personal Dk operate | a key, a single device, a state document, an account or a monolithic score |
 | **personhood** | the proof that a UID belongs to one living person who holds no other | a judgement of the person |
 | **credential** | a statement about the member that they can prove, such as "member with standing in this context" | the identity itself |
 | **key** | a means of control the member holds on their devices | the identity: keys are lost and replaced, the UID stays |
@@ -37,21 +37,23 @@ The [UID README](https://github.com/draykerdk/uid#three-distinct-responsibilitie
 
 **B5. The member owns their biometric data.** The biometric data belongs to the member, who can see what is collected and what it is used for. It is never kept in a central database. *Stated* ([README](https://github.com/draykerdk/uid#the-person-and-their-cryptographic-identity); [GOVERNANCE §6](https://github.com/draykerdk/.github/blob/master/GOVERNANCE.md#6-transition-criteria-exit-from-the-founding-phase)).
 
-**B6. Raw biometrics never leave the member's device.** What leaves is a proof, or a protected template that cannot be turned back into the biometric and can be revoked and issued again. A password can be changed after a leak; a face or an iris cannot. *Proposed*: it makes B5 hold against a breach, not only against a policy.
+**B6. Raw biometrics never sit in a central store.** Raw biometric samples stay on the member's device (or inside member-controlled encrypted hardware/local context). What circulates on the network is a cryptographic proof or a revocable, fragmented/protected template that cannot be reversed into raw biometrics. *Proposed* (`v1.0`): it makes B5 hold against a breach, not only against a policy.
 
-**B7. Uniqueness is checked without anyone seeing everyone.** Checking that a new member holds no other UID must not need a central database, and must not let any single party, Dk included, see the templates of all members. The property is required here; the mechanism is open (section 9, question 1). *Proposed*: it follows from B1 and B5, which pull against each other, and it is where the design is hardest.
+**B7. Decentralized uniqueness checking without a central biometric database.** Checking that a new member holds no other UID must not rely on a central biometric database or any single operator holding all templates in clear. Verification operates over distributed, fragmented or cryptographically protected primitives (such as multi-party computation over secret-shared templates, certified federation, or zero-knowledge deduplication) coordinated by the network without exposing raw personal biometrics. *Proposed* (`v1.0`; mechanism in section 9, question 1).
 
 **B8. Certifiers stake reputation only for fraud or collusion.** Whoever certifies a UID at enrolment puts part of their own reputation at stake, only for proven fraud or collusion and never for an honest error, so the door stays open to new members. *Stated* ([README](https://github.com/draykerdk/uid#the-person-and-their-cryptographic-identity)).
 
-**B9. No one is excluded by their body.** A person whose biometrics cannot be read, through injury, disability, age or illness, must have another path to personhood with the same standing, such as more human certification and other factors. That path must not mark them as a lesser member. *Proposed*.
+**B9. No one is excluded by their body.** A person whose biometrics cannot be read, through injury, disability, age or illness, must have another path to personhood with the same standing, such as additional human certification and alternative factors. That path must not mark them as a lesser member. *Proposed* (`v1.0`).
 
-**B10. Continuous verification is not surveillance.** "Verified continuously" means liveness checks on the member's own device, more frequent when more is at stake. It must never mean continuous capture, and samples never leave the device (B6). Signals the member authorises from their own devices may serve it, as the [personal Dk](https://github.com/draykerdk/dk-personal#readme) describes. *Proposed* as the reading of B2.
+**B10. Continuous verification is member-authorized, not covert surveillance.** "Verified continuously" combines device-local liveness checks and contextual signals the member authorizes (including signals from their own devices, stations or integrated services such as Autonomous Health when opted in), proportionate to the stakes and always transparent to the member, under the [personal Dk](https://github.com/draykerdk/dk-personal#readme)'s rule that personal context serves the member rather than external surveillance. Members may voluntarily attach richer personal, health or contextual records to deepen how their personal Dk protects and assists them, while keeping full visibility and control. *Proposed* as the reading of B2 (`v1.0`).
 
-**B11. Collective identities are formed by persons.** Projects, organisations and clinics have collective identities formed by the UIDs of the members who compose them; a UID always corresponds to one living person. *Stated* ([component contract](https://github.com/draykerdk/uid/blob/master/.drayker/component.yml)).
+**B11. Collective identities are formed by persons.** Projects, organisations, clinics and external institutions interacting with Drayker have collective identities formed by the UIDs of the members who compose them; a UID always corresponds to one living person. *Stated* ([component contract](https://github.com/draykerdk/uid/blob/master/.drayker/component.yml)).
 
 **B12. An agent never holds a UID.** A personal Dk acts within a mandate that states its scope, limits and duration and can be revoked; constitutional authority stays with the person. *Stated* ([README](https://github.com/draykerdk/uid#the-agent-and-its-mandate)).
 
-**B13. Personhood holds against generated people.** Generated faces, voices, video and documents can pass checks built on how someone looks or sounds, and a camera feed can be replaced by a generated one before a liveness check sees it. No biometric or liveness check alone establishes personhood. Enrolment also rests on evidence a generator cannot produce by itself: certification by people who have met the person in person (B2, B8), each certifier vouching for a limited number of enrolments in a period, so that every fabricated member costs real people their presence and their reputation. *Proposed*: B1 needs it once generated media pass for real.
+**B13. Personhood resists generated people without blocking global onboarding.** Generated faces, voices, video and injected camera feeds can defeat naive single-factor liveness checks. Enrolment therefore rests on **multi-factor, progressive assurance**: multi-factor biometrics and device/hardware attestations combined with human certification (B2, B8), which may occur in person at Drayker stations, embassies or community points, or through attested distributed verification paths where no physical station is nearby. Certifier reputation staking and anomaly detection deter Sybil rings without imposing a rigid physical bottleneck that would exclude remote newcomers or turn membership into an approval gate. *Proposed* (`v1.0`).
+
+**B14. UID is the primary application and member-controlled living record.** Beyond cryptographic authentication, UID serves as the base superapp shell in which DkApps run (personal Dk, projects, health/Autonomous Health, academy, capacity wallet and local mesh sharing), acting as a durable, portable, member-controlled living record of the member's life and history inside Drayker. *Stated* ([README](https://github.com/draykerdk/uid#the-person-and-their-cryptographic-identity)).
 
 ## 3. How a member proves control
 
@@ -67,9 +69,9 @@ The [UID README](https://github.com/draykerdk/uid#three-distinct-responsibilitie
 
 **C6. No single provider has to be online.** Proving control, signing and being verified must not depend on one service or one operator being reachable. A device that is offline can sign, as the veto chain requires, and the proof is checked when it reconnects. *Proposed*.
 
-**C7. Members keep access when the network is flooded.** Under a flood, access is priced (the [uPOW](https://github.com/draykerdk/living-cryptography/blob/master/docs/upow.md) of Living Cryptography), and a botnet can pay more than any phone. Each member therefore holds a quota of attempts per period that a botnet cannot outbid, presented as a single-use anonymous token: the network learns that a member spent an attempt, not which member, and two tokens of one member cannot be linked (P1, P4). *Proposed*: it keeps the common floor of H5 during an attack. In the uPOW measurements, ten thousand bots leave fewer than one member in ten with access without the quota, and every member keeps access with it.
+**C7. Members keep access when the network is flooded.** Under a flood, access is governed by [Living Cryptography](https://github.com/draykerdk/living-cryptography#readme) and [uPOW](https://github.com/draykerdk/living-cryptography/blob/master/docs/upow.md). Each active member holds a per-person quota of access attempts per period, presented through unlinkable single-use tokens (P1, P4), so a botnet cannot crowd members out of the common floor (H5). *Proposed* (`v1.0`).
 
-**C8. What must last is sound against quantum computation.** Keys, signatures and seals whose protection has to last use post-quantum schemes, or a classical and a post-quantum scheme together, so that what is recorded today cannot be opened or forged once a large quantum computer exists. This applies first to what is kept for good: sealed grounds in the veto chain, which the [veto-chain specification](https://github.com/draykerdk/uid/blob/master/docs/veto-chain-entry.md) moves to hybrid sealing in its version 1, and protected biometric templates, which must stay protected for the member's whole life (B6). Anonymity must hold against any computation, so the proofs that hide a member should hide them unconditionally. *Proposed*.
+**C8. Staged post-quantum durability for long-lived records.** Every cryptographic primitive in UID is versioned for crypto-agility. Prototypes (`v0.1`) may validate flows with standard classical primitives on non-sensitive test data. Before carrying real long-lived personal records (`v1.0`), key agreement and sealing of persistent data (such as sealed veto grounds and protected biometric templates) use hybrid classical + post-quantum schemes (`X25519 + ML-KEM`) and post-quantum signatures (`ML-DSA` or `SLH-DSA`). Post-quantum anonymous credentials and blind tokens are adopted progressively as standardized constructions mature (`post-1.0`), rather than blocking earlier phases while keeping statistical/perfect zero-knowledge hiding as the target property. *Proposed*.
 
 ## 4. Separation and pseudonymity
 
@@ -134,8 +136,8 @@ These follow from the requirements above, gathered so they can be checked in one
 | cost money to create, or be bought, sold, rented or transferred | stated ([README](https://github.com/draykerdk/uid#the-person-and-their-cryptographic-identity): membership costs no money); H2, L9 |
 | need anyone's approval to create | stated ([README](https://github.com/draykerdk/uid#the-person-and-their-cryptographic-identity)) |
 | rest on a central biometric database or a cloud identity provider | B5, B7 ([GOVERNANCE §6](https://github.com/draykerdk/.github/blob/master/GOVERNANCE.md#6-transition-criteria-exit-from-the-founding-phase)) |
-| send raw biometrics off the member's device, or capture continuously | B6, B10 |
-| accept generated media, or a liveness check alone, as proof that a person exists | B13 |
+| store raw biometrics in a central database, or capture covertly without member transparency | B5, B6, B10 |
+| accept generated media, or a naive single-factor liveness check alone, as proof that a person exists | B13 |
 | exclude a person because of their body or their papers | B4, B9 |
 | show the UID itself to a service or another member | P4 |
 | let anyone other than the member link their identifiers, or unmask an anonymous act | P5 |
@@ -198,7 +200,7 @@ Each of these solves part of the problem. What each gets wrong here explains a r
 
 **"Biometrics are too dangerous to use at all."** A biometric cannot be changed after it leaks, and it can be demanded by force. This document does not dismiss that: it treats B6, B7 and B9 as conditions on the biometric factor. If no mechanism can meet them, that is a finding to bring back to the architecture, not a reason to weaken them.
 
-**"Continuous verification is surveillance."** It would be, if it meant continuous capture or sending samples anywhere. B10 confines it to liveness checks on the member's device, proportionate to the stakes, under the personal Dk's rule that nothing leaves beyond what the person authorises.
+**"Continuous verification is surveillance."** It would be, if it were covert or controlled by an external operator. B10 ties continuous verification to member-authorized liveness checks and optional contextual signals (from the member's devices, stations or integrated services), transparent to the member and governed by the personal Dk's rule that nothing leaves beyond what the person authorizes.
 
 **"Anonymity shields abuse."** An anonymous act still proves standing and counts once (P3). A veto must carry its grounds, and triage examines them. What anonymity removes is the power of anyone to unmask a member, and that power is the abuse this design rules out (P5).
 
