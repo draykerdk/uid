@@ -67,6 +67,8 @@ test('sealing: only the triage key opens it, and the commitment checks the openi
   assert.equal(E.commitmentMatches(sealed.commitment, opened.value, opened.salt), true);
   assert.equal(E.commitmentMatches(sealed.commitment, { text: 'something else' }, opened.salt), false);
   assert.throws(() => E.unseal(sealed, E.sealingKey(SEED, 'someone else')));
+  const tampered = Object.assign({}, sealed, { commitment: E.hash('wrong commitment') });
+  assert.throws(() => E.unseal(tampered, triage), /commitment mismatch/);
 });
 
 test('sealing: the salt is 32 bytes, keeping a 128-bit margin against a quantum search', () => {

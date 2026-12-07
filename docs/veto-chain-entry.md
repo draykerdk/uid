@@ -6,17 +6,18 @@ Nothing here runs. The veto chain does not exist yet, and no zero-knowledge proo
 
 ## 1. What an entry is
 
-An entry is one signed record, appended to the chain and never changed. It points at the entries its signer had already seen, so erasing or altering it breaks every entry that follows. This draft specifies five kinds:
+An entry is one signed record, appended to the chain and never changed. It points at the entries its signer had already seen, so erasing or altering it breaks every entry that follows. This draft specifies six kinds:
 
 | kind | what it records | who signs |
 |---|---|---|
 | `roster` | the root of the members with standing in a context, for one epoch | a roster key of the context |
 | `veto` | a veto, absolute or contextual, with its grounds | the member, with a one-time key and a proof of standing |
 | `triage` | the outcome of the advanced triage of one veto, with its reasons | a triage key of the context |
-| `convocation` | the member council that a triage or a member convenes, and how it was composed | a composer key of the context (Dknowledge) |
+| `convocation` | the member council that a triage or a member convenes, and how it was composed | a composer key of the context (Dknowledge), **or** a member with standing in the context (`GOVERNANCE §3.3`) |
 | `conclusion` | what the council concluded, the panel order, with its reasons | council members, each with a one-time key and a proof that they sit on that council |
+| `execution` | that the operational layer carried out the decision, recording its causal `prev` so any node can distinguish an *unaware* execution from an *ignored* veto | an executor key of the context |
 
-Mandate revocations, ratification signatures and executions will need kinds of their own (section 11). They will use the same envelope.
+Mandate revocations and constitutional ratification signatures will need kinds of their own (section 11). They will use the same envelope.
 
 The worked example in section 9 is invented: a commons decides to close a shared workshop on Saturdays, one member vetoes it, triage escalates, and a council orders a narrower scope.
 
@@ -38,6 +39,7 @@ Every entry is a JSON object with these fields. A field marked "kind" appears on
 | `outcome`, `reasons`, `read`, `effect` | `triage`: the outcome, the reasons per safeguard, which sealed fields were read, the effect on the decision |
 | `council` | `convocation`: the council's root, size, the number of members who must sign its conclusion, and how it was composed |
 | `order`, `reasons` | `conclusion`: the panel order and why |
+| `execution` | `execution`: `{action, status}` recording what the operational layer carried out under `subject` |
 | `signed_at` | when the signer says they signed. A claim, not a fact: nodes do not trust it and the order of the chain never depends on it |
 | `signatures` | one or more `{key, sig}` |
 
@@ -81,7 +83,7 @@ A veto carries its real justification in four fields:
 - `scope`: which `action` is contested, who is `affected`, and the `cost_of_interrupting` it for others;
 - `facts`: one or more facts or conditions the veto rests on, each with its source where it has one.
 
-Each field is either public, `{"value": ...}`, or sealed. A veto with no facts, or with any of the four missing, is refused: anonymity protects the person, never the absence of reasons.
+Each field is either public, `{"value": ...}` (non-empty), or sealed. A veto with empty strings, no facts, or any of the four fields missing is refused: anonymity protects the person, never the absence of reasons.
 
 **What can be sealed.** Intention, motives and any fact, one by one, can be sealed so that only the triage of the context reads them: details that touch someone's body, home or private context. The scope cannot. It says what the veto contests, and the layer that would execute the decision has to read it to know what to hold. The author should seal as little as the grounds allow: a sealed field is weighed by triage, but nobody else can examine it, and sealing also hides what would let others recognise the author.
 
@@ -91,11 +93,11 @@ Each field is either public, `{"value": ...}`, or sealed. A veto with no facts, 
 { "sealed": true, "for": <triage sealing key>, "epk": <ephemeral key>, "nonce": ..., "ciphertext": ..., "commitment": <sha256 of a domain prefix, the salt and the value> }
 ```
 
-The commitment lets triage record exactly what it read (the `read` field of the triage entry) and lets the author show a council exactly what they sealed, without anyone else learning it. The 32-byte salt keeps a short value, a yes or a date, from being guessed by hashing candidates, with a margin of 128 bits even against a quantum search. The signature covers the ciphertext and the commitment, so the sealed content cannot be swapped after signing.
+The commitment lets triage record exactly what it read (the `read` field of the triage entry) and lets the author show a council exactly what they sealed, without anyone else learning it. When triage unseals a field, it **must** verify that the decrypted `{salt, value}` matches `commitment` before accepting or recording it. The 32-byte salt keeps a short value, a yes or a date, from being guessed by hashing candidates, with a margin of 128 bits even against a quantum search. The signature covers the ciphertext and the commitment, so the sealed content cannot be swapped after signing.
 
 A node checks that every sealed field is addressed to a sealing key the context's triage holds. A triage entry must list the commitment of every sealed field of the veto it answers: triage cannot pass over sealed grounds without that being visible.
 
-**Sealing and a quantum computer.** The chain is append-only and replicated on every node, so every sealed field is copied by everyone and kept for good. X25519 falls to Shor's algorithm: whoever keeps a copy today opens it once a large enough quantum computer exists, and the grounds people seal are the ones that touch their body, home or private context. Version 0 must therefore never carry real sealed grounds. Version 1 seals with a hybrid key encapsulation: the X25519 exchange above together with ML-KEM-768 (FIPS 203) to a second triage key, both shared secrets entering HKDF, and the info binding both ciphertexts and both recipient keys. The field then stays sealed while either scheme holds, and it publishes the ML-KEM ciphertext (1,088 bytes) beside `epk`. AES-256-GCM and the salted SHA-256 commitment already keep a margin of about 128 bits against a quantum search. The reference code seals with X25519 alone, because Node 20 and 22, which it supports, do not offer ML-KEM.
+**Sealing and post-quantum transition.** Because the chain is append-only and replicated on every node, sealed fields copied today can be stored and attacked later once large quantum computers exist (*harvest now, decrypt later*). Version 0 is a prototype and test-network format (using X25519, available in standard runtimes without extra dependencies) and should carry only synthetic or non-sensitive test grounds. Before carrying real personal sealed grounds in production, version 1 upgrades sealing to hybrid key encapsulation (`X25519 + ML-KEM-768`, FIPS 203) and adds post-quantum signatures (`ML-DSA-65` or `SLH-DSA`) alongside Ed25519 so protection holds while either scheme holds. AES-256-GCM and the 32-byte salted SHA-256 commitment already maintain a ~128-bit margin against quantum search.
 
 ## 5. Standing without identity
 
@@ -150,8 +152,9 @@ Before it stores, attests or relays an entry, a node checks, in this order:
    - `roster`: root, epoch and size well formed (`roster`); signed only by roster keys of the context (`roster-signer`).
    - `veto`: the four grounds present and well formed (`grounds`); the scope public (`scope-sealed`); every sealed field addressed to a triage sealing key (`sealed-recipient`); one standing statement (`standing`) whose root is the root of an ancestor roster of the same context and epoch (`standing-root`), whose subject and context are the entry's (`standing-statement`), and which binds the signing key (`standing-binding`); signed by that key alone (`unbound-signer`), since any other key, a member's long-term key for one, would say who signed. Then the proof, once a proof system exists.
    - `triage`: answers exactly one veto on the same subject; an outcome among `adjust` (an exception, a narrower scope or a revision of the rule), `bounded-test`, `not-passed` (the veto stays in the record and can be reconsidered when new evidence appears), `escalate` (to a member council) and `hold` (more evidence is needed) (`outcome`); reasons for each of the five safeguards, verification, interpretation, detection, proportion and recourse (`reasons`); every sealed commitment of the veto listed as read (`sealed-unread`); signed only by triage keys of the context (`triage-signer`).
-   - `convocation`: answers one triage on the same subject; the council's root, size, `min_signers` between one and the size, and a description of its composition (`council`); signed only by composer keys of the context (`composer-signer`).
-   - `conclusion`: answers the veto, the triage and the convocation; an order bound to the subject that names its adjustment, `exception`, `narrower-scope`, `new-test`, `revision` or `none` (`order`), and reasons (`reasons`); each standing statement against the council root and the convocation (`standing-statement`), binding a key that signed (`standing-binding`); at least `min_signers` distinct nullifiers (`signers`); every signature bound by one of its statements (`unbound-signer`).
+   - `convocation`: answers one `triage` or one `veto` on the same subject (`refs-kind`, `subject`); the council's root, size, `min_signers` between one and the size, and a description of its composition (`council`); signed either by a composer key of the context (`composer-signer`) or directly by a member with a valid standing statement against an ancestor roster (`GOVERNANCE §3.3`), so no single key can block human recourse.
+   - `conclusion`: answers one `convocation`, one `veto` and (when the council was convened from triage) the `triage` linking them, all sharing `entry.subject` (`refs-kind`, `subject`); an order bound to the subject that names its adjustment, `exception`, `narrower-scope`, `new-test`, `revision` or `none` (`order`), and reasons (`reasons`); each standing statement against the council root and the convocation (`standing-statement`), binding a key that signed (`standing-binding`); at least `min_signers` distinct nullifiers (`signers`); every signature bound by one of its statements (`unbound-signer`).
+   - `execution`: records `{action, status}` carried out by the operational layer on `subject` (`execution`), signed by an executor key of the context (`executor-signer`), with `prev` recording the causal state known at execution time so any node can distinguish an *unaware* execution from an *ignored* veto.
 
 The reference validator returns these names. Acceptance by the network, at least three independent nodes checking and attesting an entry, is a rule of Dk Network and is not part of the entry.
 
@@ -161,8 +164,8 @@ The signatures on a conclusion are not votes. A council's conclusion weighs by i
 
 Conflicting histories are kept and made visible, never resolved by majority, and taken to a member council. This draft names two:
 
-- **equivocation**: two different vetoes under the same nullifier, one member on one decision, where neither supersedes the other;
-- **divergent answer**: two different entries of the same kind answering the same entries, two triage outcomes on one veto or two conclusions of one council, where neither supersedes the other.
+- **equivocation**: two different vetoes under the same nullifier, one member on one decision, where neither transitively supersedes the other;
+- **divergent answer**: two different entries of the same kind answering the same entries, two triage outcomes on one veto or two conclusions of one council, where neither transitively supersedes the other.
 
 Two entries that only share previous entries, signed apart by different people, are concurrency, not conflict. The reference code reports conflicts with `findConflicts`. In the Dk Network experiment, equivocation signed across a partition surfaced in every run once the sides reconnected.
 
@@ -466,7 +469,7 @@ Every value that a real implementation draws at random (keys, salts, nonces, mem
 3. **Trust anchors.** How a node learns, and keeps up to date, the roster, triage and composer keys of each context. In the reference code they are given.
 4. **Triage keys.** One sealing key per context means whoever holds it reads every sealed ground in that context. A threshold scheme, in which several triage members must cooperate to unseal, would remove that single point. Rotation and the reading of old sealed grounds after it are open.
 5. **Re-identification.** Public grounds, their wording and the node where an entry first appears can point to the author. In the Dk Network experiment, the node an offline device reconnects to is the first to see its entry. How much of that the network will hide is open.
-6. **Executions as entries.** The partition experiment could tell a decision executed in ignorance of a veto from one executed against a veto it knew, only by asking whether the veto was among the execution's ancestors. Recording each execution as an entry on its subject, with `prev`, makes that question answerable by any node. This draft does not specify the kind.
+6. **Unaware executions.** Recording executions as `execution` entries with `prev` makes any execution concurrent with a veto (*unaware*) distinguishable from one that saw the veto (*ignored*). What follows an unaware execution (automatic rollback, triage or member council) belongs to the operational specification.
 7. **Revocations and ratifications.** Mandate revocations and ratification signatures need kinds of their own. A ratification also needs independent keys that no Dk process holds.
 8. **Dissent and sealed reasons.** A council member who disagrees may want their dissent recorded beside the conclusion. Some triage reasons may touch the sealed grounds and need sealing too.
 9. **Time.** `signed_at` is a claim. Deadlines, such as how long an execution layer holds a decision under a veto that is not yet accepted, need a clock the chain can check.

@@ -212,3 +212,107 @@ test('validate: a panel order names one of the adjustments, or none', () => {
   c.order.adjustment = 'none';
   assert.deepEqual(validateEntry(E.signEntry(c, ex.keys.council), ctx).problems, []);
 });
+
+test('validate: empty grounds strings are refused', () => {
+  const v = JSON.parse(JSON.stringify(ex.veto));
+  v.grounds.intention = { value: '   ' };
+  const r = validateEntry(E.signEntry(v, [ex.keys.vetoAuthor]), ctx);
+  assert.equal(r.ok, false);
+  assert.ok(r.problems.includes('grounds'));
+});
+
+test('validate: malformed standing on supersedes is refused without crashing', () => {
+  const v = JSON.parse(JSON.stringify(ex.veto));
+  v.supersedes = E.entryId(ex.veto);
+  v.prev = [E.entryId(ex.veto)];
+  v.standing = [];
+  const r = validateEntry(E.signEntry(v, [ex.keys.vetoAuthor]), ctx);
+  assert.equal(r.ok, false);
+  assert.ok(r.problems.includes('supersedes'));
+  assert.ok(r.problems.includes('standing'));
+});
+
+test('conflicts: transitive revision chain (A <- B <- C) is not equivocation', () => {
+  const rev1 = JSON.parse(JSON.stringify(ex.veto));
+  rev1.grounds.intention.value = 'first revision';
+  rev1.supersedes = E.entryId(ex.veto);
+  rev1.prev = [E.entryId(ex.veto)];
+  const signed1 = E.signEntry(rev1, [ex.keys.vetoAuthor]);
+
+  const rev2 = JSON.parse(JSON.stringify(ex.veto));
+  rev2.grounds.intention.value = 'second revision';
+  rev2.supersedes = E.entryId(signed1);
+  rev2.prev = [E.entryId(signed1)];
+  const signed2 = E.signEntry(rev2, [ex.keys.vetoAuthor]);
+
+  assert.deepEqual(findConflicts([ex.veto, signed1, signed2]), []);
+});
+
+test('validate: a conclusion cannot hijack a veto using a convocation for another decision', () => {
+  const otherTriage = JSON.parse(JSON.stringify(ex.triage));
+  otherTriage.subject = ex.otherVeto.subject;
+  otherTriage.refs = [E.entryId(ex.otherVeto)];
+  otherTriage.prev = [E.entryId(ex.otherVeto)];
+  otherTriage.read = [];
+  const signedOtherTriage = E.signEntry(otherTriage, [ex.keys.triage]);
+
+  const otherConv = JSON.parse(JSON.stringify(ex.convocation));
+  otherConv.subject = ex.otherVeto.subject;
+  otherConv.refs = [E.entryId(signedOtherTriage)];
+  otherConv.prev = [E.entryId(signedOtherTriage)];
+  const signedOtherConv = E.signEntry(otherConv, [ex.keys.councilComposer]);
+
+  const hijack = JSON.parse(JSON.stringify(ex.conclusion));
+  hijack.refs = [E.entryId(ex.veto), E.entryId(ex.triage), E.entryId(signedOtherConv)].sort();
+  hijack.prev = [E.entryId(ex.triage), E.entryId(signedOtherConv)].sort();
+  const signedHijack = E.signEntry(hijack, ex.keys.council);
+
+  const extended = new Map([...store, [E.entryId(signedOtherTriage), signedOtherTriage], [E.entryId(signedOtherConv), signedOtherConv]]);
+  const r = validateEntry(signedHijack, { store: extended, anchors: ex.anchors });
+  assert.equal(r.ok, false);
+  assert.ok(r.problems.includes('refs-kind'));
+  assert.ok(r.problems.includes('subject'));
+});
+
+test('validate: a member with standing can convene a council directly on a veto without composer monopoly', () => {
+  const convKey = E.signingKey('test', 'member-convener');
+  const directConv = E.signEntry({
+    v: 0,
+    kind: 'convocation',
+    context: ex.veto.context,
+    subject: ex.veto.subject,
+    refs: [E.entryId(ex.veto)],
+    prev: [E.entryId(ex.veto)],
+    council: ex.convocation.council,
+    standing: [{
+      statement: {
+        context: ex.veto.context,
+        epoch: 7,
+        root: ex.roster.root,
+        subject: ex.veto.subject,
+        nullifier: E.nullifier('convener-secret', ex.veto.subject),
+        binds: convKey.id,
+      },
+      proof: { system: 'unspecified', value: 'PLACEHOLDER' },
+    }],
+    signed_at: '2026-12-05T12:30:00Z',
+  }, [convKey]);
+  assert.deepEqual(validateEntry(directConv, ctx), { ok: true, problems: [] });
+});
+
+test('validate: an execution entry records operational action on a decision for unaware vs ignored detection', () => {
+  const execKey = E.signingKey('test', 'executor-node');
+  const execAnchors = {
+    [ex.veto.context]: Object.assign({}, ex.anchors[ex.veto.context], { executor: [execKey.id] }),
+  };
+  const execEntry = E.signEntry({
+    v: 0,
+    kind: 'execution',
+    context: ex.veto.context,
+    subject: ex.veto.subject,
+    prev: [E.entryId(ex.roster)],
+    execution: { action: 'Applied Saturday closure schedule', status: 'executed' },
+    signed_at: '2026-12-04T08:00:00Z',
+  }, [execKey]);
+  assert.deepEqual(validateEntry(execEntry, { store, anchors: execAnchors }), { ok: true, problems: [] });
+});

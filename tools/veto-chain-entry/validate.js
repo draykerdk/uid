@@ -10,7 +10,7 @@
 
 const E = require('./entry');
 
-const KINDS = new Set(['roster', 'veto', 'triage', 'convocation', 'conclusion']);
+const KINDS = new Set(['roster', 'veto', 'triage', 'convocation', 'conclusion', 'execution']);
 const OUTCOMES = new Set(['adjust', 'bounded-test', 'not-passed', 'escalate', 'hold']);
 const ADJUSTMENTS = new Set(['exception', 'narrower-scope', 'new-test', 'revision', 'none']);
 const SAFEGUARDS = ['verification', 'interpretation', 'detection', 'proportion', 'recourse'];
@@ -18,12 +18,19 @@ const SCOPE = ['action', 'affected', 'cost_of_interrupting'];
 const HASH = /^sha256:[0-9a-f]{64}$/;
 
 const isInt = (n) => Number.isSafeInteger(n) && n >= 0;
-const text = (s) => typeof s === 'string' && s.length > 0;
+const text = (s) => typeof s === 'string' && s.trim().length > 0;
+
+function hasContent(v) {
+  if (typeof v === 'string') return v.trim().length > 0;
+  if (Array.isArray(v)) return v.length > 0;
+  if (v && typeof v === 'object') return Object.keys(v).length > 0;
+  return false;
+}
 
 function isField(f) {
   if (!f || typeof f !== 'object') return false;
-  if (f.sealed === true) return ['for', 'epk', 'nonce', 'ciphertext', 'commitment'].every((k) => typeof f[k] === 'string');
-  return 'value' in f;
+  if (f.sealed === true) return ['for', 'epk', 'nonce', 'ciphertext', 'commitment'].every((k) => text(f[k])) && HASH.test(f.commitment);
+  return 'value' in f && hasContent(f.value);
 }
 
 function groundFields(veto) {
@@ -83,10 +90,15 @@ function validateEntry(entry, ctx) {
   const referred = (kind) => refs.filter((r) => seen.has(r)).map((r) => ctx.store.get(r)).filter((e) => e.kind === kind);
   const signedOnlyBy = (keys) => signers.length > 0 && signers.every((k) => (keys || []).includes(k));
 
+  const firstNullifier = (e) => (Array.isArray(e.standing) && e.standing[0] && e.standing[0].statement && HASH.test(e.standing[0].statement.nullifier || '')
+    ? e.standing[0].statement.nullifier : null);
+
   if (entry.supersedes !== undefined) {
     const earlier = seen.has(entry.supersedes) ? ctx.store.get(entry.supersedes) : null;
-    const sameAuthor = earlier && earlier.kind === entry.kind && (entry.kind === 'veto'
-      ? earlier.standing && entry.standing && earlier.standing[0].statement.nullifier === entry.standing[0].statement.nullifier
+    const n1 = earlier ? firstNullifier(earlier) : null;
+    const n2 = firstNullifier(entry);
+    const sameAuthor = Boolean(earlier) && earlier.kind === entry.kind && (entry.kind === 'veto'
+      ? Boolean(n1 && n2 && n1 === n2)
       : E.canonical(earlier.refs || []) === E.canonical(refs));
     if (!sameAuthor) add('supersedes');
   }
@@ -133,16 +145,42 @@ function validateEntry(entry, ctx) {
 
   if (entry.kind === 'convocation') {
     const [triage] = referred('triage');
-    if (refs.length !== 1 || !triage) add('refs-kind');
-    else if (triage.subject !== entry.subject) add('subject');
+    const [veto] = referred('veto');
+    const target = triage || veto;
+    if (refs.length !== 1 || !target) add('refs-kind');
+    else if (target.subject !== entry.subject) add('subject');
     const c = entry.council || {};
     if (!HASH.test(c.root || '') || !isInt(c.size) || !isInt(c.min_signers) || c.min_signers < 1 || c.min_signers > c.size || !text(c.composition)) add('council');
-    if (!signedOnlyBy(anchors.composer)) add('composer-signer');
+    // A council may be composed by Dknowledge (composer key) OR convened directly by a member
+    // with standing in the context (GOVERNANCE §3.3), so no single key can block recourse.
+    if (Array.isArray(entry.standing) && entry.standing.length === 1) {
+      const st = entry.standing[0].statement || {};
+      const roster = [...seen].map((r) => ctx.store.get(r))
+        .find((e) => e.kind === 'roster' && e.root === st.root && e.context === entry.context && e.epoch === st.epoch);
+      if (!roster) add('standing-root');
+      if (st.subject !== entry.subject || st.context !== entry.context || !HASH.test(st.nullifier || '')) add('standing-statement');
+      if (!signers.includes(st.binds)) add('standing-binding');
+      else if (signers.some((k) => k !== st.binds)) add('unbound-signer');
+    } else if (!signedOnlyBy(anchors.composer)) {
+      add('composer-signer');
+    }
   }
 
   if (entry.kind === 'conclusion') {
-    const [convocation] = referred('convocation');
-    if (!convocation || !referred('triage').length || !referred('veto').length) add('refs-kind');
+    const convs = referred('convocation');
+    const triages = referred('triage');
+    const vetoes = referred('veto');
+    const [convocation] = convs;
+    const [veto] = vetoes;
+    const [triage] = triages;
+    const hasValidChain = convs.length === 1 && vetoes.length === 1 && (
+      (triages.length === 1 && (convocation.refs || []).includes(E.entryId(triage)) && (triage.refs || []).includes(E.entryId(veto))) ||
+      (triages.length === 0 && (convocation.refs || []).includes(E.entryId(veto)))
+    );
+    if (!hasValidChain) add('refs-kind');
+    if (convocation && convocation.subject !== entry.subject) add('subject');
+    if (veto && veto.subject !== entry.subject) add('subject');
+    if (triage && triage.subject !== entry.subject) add('subject');
     if (!entry.order || !ADJUSTMENTS.has(entry.order.adjustment) || !text(entry.order.text) || !entry.order.binds || entry.order.binds.decision !== entry.subject) add('order');
     if (!text(entry.reasons)) add('reasons');
     if (convocation) {
@@ -162,6 +200,11 @@ function validateEntry(entry, ctx) {
       const bound = new Set((entry.standing || []).map((s) => (s.statement || {}).binds));
       if (signers.some((k) => !bound.has(k))) add('unbound-signer');
     }
+  }
+
+  if (entry.kind === 'execution') {
+    if (!entry.execution || !text(entry.execution.action) || !text(entry.execution.status)) add('execution');
+    if (!signedOnlyBy(anchors.executor)) add('executor-signer');
   }
 
   return problems.length ? { ok: false, problems, wait: false } : { ok: true, problems };
@@ -186,11 +229,26 @@ function findConflicts(entries) {
   const out = [];
   for (const [key, group] of groups) {
     const ids = group.map(E.entryId);
+    const parentOf = new Map();
+    for (let i = 0; i < group.length; i++) {
+      if (group[i].supersedes) parentOf.set(ids[i], group[i].supersedes);
+    }
+    const reaches = (fromId, targetId) => {
+      let cur = fromId;
+      const visited = new Set();
+      while (cur && !visited.has(cur)) {
+        visited.add(cur);
+        const next = parentOf.get(cur);
+        if (next === targetId) return true;
+        cur = next;
+      }
+      return false;
+    };
     const unresolved = new Set();
     for (let i = 0; i < group.length; i++) {
       for (let j = i + 1; j < group.length; j++) {
         if (ids[i] === ids[j]) continue;
-        if (group[i].supersedes === ids[j] || group[j].supersedes === ids[i]) continue;
+        if (reaches(ids[i], ids[j]) || reaches(ids[j], ids[i])) continue;
         unresolved.add(ids[i]);
         unresolved.add(ids[j]);
       }

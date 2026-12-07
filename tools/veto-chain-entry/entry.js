@@ -144,7 +144,11 @@ function unseal(sealed, recipientKey) {
   const decipher = crypto.createDecipheriv('aes-256-gcm', sealKey(shared, sealed.epk, sealed.for), Buffer.from(sealed.nonce, 'hex'));
   decipher.setAuthTag(body.subarray(body.length - 16));
   const plain = Buffer.concat([decipher.update(body.subarray(0, body.length - 16)), decipher.final()]);
-  return JSON.parse(plain.toString('utf8'));
+  const parsed = JSON.parse(plain.toString('utf8'));
+  if (!parsed || typeof parsed.salt !== 'string' || !('value' in parsed) || !commitmentMatches(sealed.commitment, parsed.value, parsed.salt)) {
+    throw new Error('unseal: commitment mismatch');
+  }
+  return parsed;
 }
 
 module.exports = {
