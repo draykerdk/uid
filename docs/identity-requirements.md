@@ -51,6 +51,8 @@ The [UID README](https://github.com/draykerdk/uid#three-distinct-responsibilitie
 
 **B12. An agent never holds a UID.** A personal Dk acts within a mandate that states its scope, limits and duration and can be revoked; constitutional authority stays with the person. *Stated* ([README](https://github.com/draykerdk/uid#the-agent-and-its-mandate)).
 
+**B13. Personhood holds against generated people.** Generated faces, voices, video and documents can pass checks built on how someone looks or sounds, and a camera feed can be replaced by a generated one before a liveness check sees it. No biometric or liveness check alone establishes personhood. Enrolment also rests on evidence a generator cannot produce by itself: certification by people who have met the person in person (B2, B8), each certifier vouching for a limited number of enrolments in a period, so that every fabricated member costs real people their presence and their reputation. *Proposed*: B1 needs it once generated media pass for real.
+
 ## 3. How a member proves control
 
 **C1. Two independent factors for acts of constitutional authority.** A veto, a ratification signature or the revocation of a mandate needs at least two independent factors: a key on a device the member holds, and the member themselves (a liveness check) or something only they know. *Proposed*.
@@ -64,6 +66,10 @@ The [UID README](https://github.com/draykerdk/uid#three-distinct-responsibilitie
 **C5. Proof to outside services without giving them personal data.** A member can prove a credential to services outside Drayker without giving them access to personal data. *Stated* ([README](https://github.com/draykerdk/uid#the-person-and-their-cryptographic-identity); [component contract](https://github.com/draykerdk/uid/blob/master/.drayker/component.yml)).
 
 **C6. No single provider has to be online.** Proving control, signing and being verified must not depend on one service or one operator being reachable. A device that is offline can sign, as the veto chain requires, and the proof is checked when it reconnects. *Proposed*.
+
+**C7. Members keep access when the network is flooded.** Under a flood, access is priced (the [uPOW](https://github.com/draykerdk/living-cryptography/blob/master/docs/upow.md) of Living Cryptography), and a botnet can pay more than any phone. Each member therefore holds a quota of attempts per period that a botnet cannot outbid, presented as a single-use anonymous token: the network learns that a member spent an attempt, not which member, and two tokens of one member cannot be linked (P1, P4). *Proposed*: it keeps the common floor of H5 during an attack. In the uPOW measurements, ten thousand bots leave fewer than one member in ten with access without the quota, and every member keeps access with it.
+
+**C8. What must last is sound against quantum computation.** Keys, signatures and seals whose protection has to last use post-quantum schemes, or a classical and a post-quantum scheme together, so that what is recorded today cannot be opened or forged once a large quantum computer exists. This applies first to what is kept for good: sealed grounds in the veto chain, which the [veto-chain specification](https://github.com/draykerdk/uid/blob/master/docs/veto-chain-entry.md) moves to hybrid sealing in its version 1, and protected biometric templates, which must stay protected for the member's whole life (B6). Anonymity must hold against any computation, so the proofs that hide a member should hide them unconditionally. *Proposed*.
 
 ## 4. Separation and pseudonymity
 
@@ -129,11 +135,13 @@ These follow from the requirements above, gathered so they can be checked in one
 | need anyone's approval to create | stated ([README](https://github.com/draykerdk/uid#the-person-and-their-cryptographic-identity)) |
 | rest on a central biometric database or a cloud identity provider | B5, B7 ([GOVERNANCE §6](https://github.com/draykerdk/.github/blob/master/GOVERNANCE.md#6-transition-criteria-exit-from-the-founding-phase)) |
 | send raw biometrics off the member's device, or capture continuously | B6, B10 |
+| accept generated media, or a liveness check alone, as proof that a person exists | B13 |
 | exclude a person because of their body or their papers | B4, B9 |
 | show the UID itself to a service or another member | P4 |
 | let anyone other than the member link their identifiers, or unmask an anonymous act | P5 |
 | reduce the person to a single score, or let one field's record give authority in another | H1 (stated) |
 | make base representation, the veto or membership depend on a record or a credential | H5, L2 (stated) |
+| let a flood of requests shut members out of the network | C7 |
 | erase a person automatically, or replace a lost identity with a new one | L2, L3 |
 | be held by an agent or a collective as if it were a person | B11, B12 (stated) |
 
@@ -153,18 +161,22 @@ The README lists the cases UID has to demonstrate, and GOVERNANCE makes personho
 | resistance to collusion among certifiers | B8, L7 | a simulated ring of certifiers certifying fake members: how many are needed, how it is detected, what it costs them |
 | compromise and freeze | C1, C4, L5 | a stolen key used, the identity frozen, and the acts signed in between contested |
 | leaving | L8 | a member leaves; their data is gone and their anonymous entries remain unlinkable |
+| enrolment against generated people | B1, B13 | a red-team attempt to enrol generated people, and one person twice, with what each attempt cost and how many were caught |
+| access under a flood | C7, H5 | the Living Cryptography admission model with quota tokens issued without linking them to members, and members' access measured under a botnet |
+| lifetime of the cryptography | B6, C8 | every scheme UID uses listed with its post-quantum status, and the sealing of the veto chain moved to a hybrid scheme |
 
 ## 9. Open questions
 
 1. **How uniqueness is checked (B7).** Candidates are multi-party computation over shares of templates held by independent nodes, in-person ceremonies in which people prove they are one by being present at the same time, or both. Each has a cost: computation and its own trust assumptions, or presence and travel.
 2. **Which biometrics, and how often they fail.** Which modalities, which false-rejection rate is acceptable, and how the alternative path of B9 keeps its standing in practice.
-3. **Certification at enrolment.** How many certifiers, how they are chosen, what they actually check, and how much of their reputation is at stake (B8).
+3. **Certification at enrolment.** How many certifiers, how they are chosen, what they actually check, how much of their reputation is at stake (B8), how many enrolments each may vouch for (B13), and how people far from any certifier are reached.
 4. **Coercion.** A member forced to unlock a device or sign under duress. Whether a duress signal can exist that the coercer cannot detect, and how acts signed under coercion are contested.
 5. **Children and people under guardianship.** Whether a child has a UID, from what age, and who acts for them until then, without the guardian's identity standing in for theirs.
 6. **Death.** What happens to the records, the reward and the mandates of a member who dies.
 7. **Non-members.** Once only UID holders access the system, what someone who cannot or will not enrol can still do, read and receive.
 8. **Rosters and trust anchors.** Who publishes the rosters of members with standing in each context, and how nodes learn the keys they trust. The [veto-chain specification](https://github.com/draykerdk/uid/blob/master/docs/veto-chain-entry.md) needs both and leaves them open.
-9. **Lifetime of the cryptography.** Which proofs and keys must stay sound against quantum computation, given that a biometric template protected today has to stay protected for the member's whole life.
+9. **Lifetime of the cryptography (C8).** Which post-quantum schemes serve the anonymous parts, credentials, blind tokens and proofs of standing, which are still young, given that a biometric template protected today has to stay protected for the member's whole life.
+10. **Quota tokens (C7).** How many attempts a quota holds per period, who issues the tokens, and how issuing them stays unlinkable when issuance itself has to check personhood.
 
 ## 10. What existing identity systems get wrong
 
@@ -176,6 +188,8 @@ Each of these solves part of the problem. What each gets wrong here explains a r
 - **Decentralised identifiers and verifiable credentials** (W3C). Good building blocks for C2 and P1. They do not establish uniqueness at all: anyone can create as many identifiers as they like. B1 needs something they do not give.
 - **Iris-based proof of personhood with a token** (World ID). Uniqueness without a state document, which B4 asks for. It uses special hardware from one operator; it has paid people in its own token to have their irises scanned; and data-protection authorities in several countries have suspended or investigated it. Against B5 and C6, and against consent given freely: paying for a biometric turns consent into a sale.
 - **Social and ceremony-based proof of personhood** (Proof of Humanity, BrightID, Idena, pseudonym parties). No biometric database. Proof of Humanity publishes a video and photo of each person. BrightID analyses a social graph that then has to be exposed to that analysis. Synchronous ceremonies exclude people by time zone and by ability. Rings of colluders can vouch for fake members. Pseudonym parties, which require physical presence at one time, are worth keeping as one candidate for B7. Against P2, B9 and B8.
+- **Anonymous tokens** (Privacy Pass, IETF RFC 9576–9578). Tokens issued blind, so that spending one cannot be linked to obtaining it: a good building block for C7. They limit how many tokens a person holds only if issuing them is tied to personhood, which they leave to the issuer. Against B1, on their own.
+- **Liveness checks against generated media.** Checks that a face moves, blinks or answers a prompt were built against photographs and masks. Generated video that responds in real time, injected in place of the camera, defeats many of them. Against B13 when used alone.
 - **Webs of trust** (PGP). No central authority. The key is the identity, so losing the key loses the identity, and the signature graph is public. Against B3 and P1.
 - **Accounts at large platforms used as login.** Convenient. One provider can lock a person out of everything they reach through it, and it sees where they go. Against B3, C6 and P1.
 - **The Sybil result** (Douceur, 2002). Without some logically central authority, a peer-to-peer system cannot stop one party from presenting many identities, except under assumptions that rarely hold. UID will therefore rely on someone for uniqueness: certifiers, nodes holding shares, or the people present at a ceremony. The requirements ask that it says whom (B7, B8) and how they are checked (section 8).
@@ -200,4 +214,5 @@ Each of these solves part of the problem. What each gets wrong here explains a r
 - [UID component contract](https://github.com/draykerdk/uid/blob/master/.drayker/component.yml): scope, non-scope and risks.
 - [GOVERNANCE §6](https://github.com/draykerdk/.github/blob/master/GOVERNANCE.md#6-transition-criteria-exit-from-the-founding-phase): personhood verification as the first transition criterion.
 - [Dk Personal](https://github.com/draykerdk/dk-personal#readme) and [Living Cryptography](https://github.com/draykerdk/living-cryptography#readme): the agent bound to UID, continuous verification, and the return of failed requests to their identity.
-- [One entry of the veto chain](https://github.com/draykerdk/uid/blob/master/docs/veto-chain-entry.md): standing without identity, nullifiers and one-time keys.
+- [One entry of the veto chain](https://github.com/draykerdk/uid/blob/master/docs/veto-chain-entry.md): standing without identity, nullifiers and one-time keys, and its move to post-quantum sealing.
+- [uPOW specification](https://github.com/draykerdk/living-cryptography/blob/master/docs/upow.md) and [threat model of re-encryption](https://github.com/draykerdk/living-cryptography/blob/master/docs/threat-model-re-encryption.md), Living Cryptography: access priced under load, and the adversaries C7 and C8 answer.

@@ -37,6 +37,7 @@ component:
     - Fabricated or coordinated grounds passing triage and changing a decision.
     - Biometric data used beyond what the member can see and has agreed to.
     - People excluded from membership because their biometrics cannot be read or because they hold no state document.
+    - Generated people enrolled as members, turning per-person quotas and voices into per-machine ones.
   contributions:
     availability: open
     entrypoint: https://github.com/draykerdk/uid/issues
