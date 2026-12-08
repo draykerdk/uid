@@ -27,6 +27,8 @@ component:
     scope: UID specifies the 3-layer architectural model and safeguards; cryptographic execution tooling remains in research and development. A draft specification of one veto-chain entry (docs/veto-chain-entry.md) comes with reference code that regenerates and checks its worked entries (tools/veto-chain-entry); the proof of standing is a placeholder until a proof system is chosen.
     evidence:
       - type: document
+        ref: docs/identity-requirements.md
+      - type: document
         ref: README.md
       - type: document
         ref: docs/veto-chain-entry.md
@@ -37,6 +39,7 @@ component:
     - Sealed grounds copied from the replicated chain today and opened later by a quantum computer, unless sealing is post-quantum before real grounds are sealed.
     - Fabricated or coordinated grounds passing triage and changing a decision.
     - Biometric data used beyond what the member can see and has agreed to.
+    - Synthetic enrolment or rigid verification gates that either admit generated accounts or exclude legitimate newcomers.
   contributions:
     availability: open
     entrypoint: https://github.com/draykerdk/uid/issues
