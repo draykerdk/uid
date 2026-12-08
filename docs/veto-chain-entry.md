@@ -1,5 +1,7 @@
 # One entry of the veto chain
 
+> **Status:** Working research baseline toward the base MVP (format version 0). This specification provides a concrete starting point to build and test against; it is evolvable and replaceable, and may be superseded or discarded if a stronger design proves better in practice.
+
 Draft specification of one entry in the [veto chain](https://github.com/draykerdk/uid#the-veto-chain): its fields, what is signed, what is public and what is sealed. Format version 0. It answers [open function #5](https://github.com/draykerdk/uid/issues/5) and is written so that Dk, Dk Personal, Dk Network, the member councils and the governance can be designed against a concrete shape, and so that the promise that a veto cannot be lost, forged or quietly ignored can be checked against something.
 
 Nothing here runs. The veto chain does not exist yet, and no zero-knowledge proof system has been chosen. Reference code in [`tools/veto-chain-entry`](https://github.com/draykerdk/uid/tree/master/tools/veto-chain-entry) builds the worked entries of section 9 and checks them against the rules of section 7, so that the examples and the rules cannot drift apart. It checks everything except the proof of standing, which it cannot check until a proof system is chosen.
