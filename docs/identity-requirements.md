@@ -1,5 +1,7 @@
 # UID identity requirements
 
+> **Status:** Working research baseline toward the base MVP. These requirements establish a concrete starting line to implement and test against; proposed criteria and mechanisms may evolve, be revised or be replaced if a stronger approach proves better in practice.
+
 What a unique identity in Drayker must guarantee, and what it must never do. This answers [open function #1](https://github.com/draykerdk/uid/issues/1). It states requirements, not a design: each one is a property a design will have to meet and show, and a place to argue with UID from outside. Nothing here runs. UID is part of the infrastructure still being built, and today people take part through the [DAF](https://github.com/draykerdk/daf).
 
 **How to read it.** Each requirement has a code, a statement, the reason for it, its standing, and its **maturity stage** (`v0.1` test network, `v1.0` full operation, or `post-1.0` upgrade):
